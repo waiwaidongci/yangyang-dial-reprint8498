@@ -8,8 +8,10 @@ from src.constants.workflow import Role
 from src.domain.project import SPEC, demo_rows
 from src.models.account import Account
 from src.models.dataset import Dataset
+from src.models.tier import SmoothingTierState
 from src.services.catalog import add_dataset
 from src.utils.security import hash_password
+from src.utils.time import utc_stamp
 
 
 def seed():
@@ -28,6 +30,10 @@ def seed():
         dataset = session.scalar(select(Dataset).where(Dataset.name == name))
         if not dataset:
             dataset = add_dataset(session, name, demo_rows(), owner)
+        if session.get(SmoothingTierState, 1) is None:
+            smoothing = next(item for item in SPEC['settings'] if item['key'] == 'smoothing')
+            session.add(SmoothingTierState(id=1, weight=smoothing['default'], generation=0,
+                                           updated_at=utc_stamp()))
         return {'accounts': session.scalar(select(func.count()).select_from(Account)),
                 'datasets': session.scalar(select(func.count()).select_from(Dataset)),
                 'demo_rows': len(dataset.rows), 'checksum': dataset.checksum}

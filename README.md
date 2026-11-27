@@ -25,6 +25,15 @@ API 默认监听 `127.0.0.1:19340`。接口文档在 `/api/docs`，机器可读�
 3. `POST /api/runs` 提交 `dataset_id`、`label` 和可选的 `settings`。响应包含运行 ID 及最终状态。`GET /api/runs/{id}` 返回业务指标、表格或失败原因。
 4. 负责人调用 `POST /api/runs/{id}/review`，提交 `decision`（`approved` 或 `rejected`）和 `note`。批准后可通过 `GET /api/runs/{id}/export/{table_key}` 下载业务表。表名和字段从运行结果取得。
 
+## 平滑换档盲评
+
+换档先按历史折外印版 Brier 挑备选档（同分取小档），再用一组未揭盲的盲评批逐批比较两档误差。盲评批不进拟合，揭盲前接口不返回标签或误差，算齐后才出结果。
+
+1. `POST /api/tiers/preview` 传 `dataset_id` 与可选 `candidates`，只按历史折外印版 Brier 排备选档，不创建申请。
+2. `POST /api/tiers/applications` 传 `label`、`dataset_id`、可选 `candidates` 与整组 `batches`（每个含 `batch_id` 与 `pieces`）。重叠批号只放一份整组开评，重传仍认原申请。
+3. `POST /api/tiers/applications/{id}/batches/{batch_id}/unveil` 由负责人逐批提交 `labels`（记录号到 0/1）。全部揭盲后自动算齐并出结论；每批都不变差且至少一批变好才换档，现用档已被换走则只留档。
+4. `POST /api/tiers/applications/{id}/withdraw` 在未揭盲时可撤回；`GET /api/tiers/applications/{id}/export/{key}` 在算齐后导出 `tier_batch_comparison`、`tier_candidates`。`GET /api/tiers/state` 查当前现用档。
+
 ## 代码与配置
 
 - `backend/src/domain` 实现数据规范、模拟样本和业务算法。

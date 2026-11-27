@@ -50,7 +50,12 @@ def validate_settings(settings):
 def create_run(session, payload, actor):
     rows = get_dataset(session, payload.dataset_id).rows
     actor_id = actor.id
-    settings = validate_settings(payload.settings)
+    requested = dict(payload.settings)
+    # 未显式指定平滑权重时，采用换档申请换出的现用档；默认仍是 8。
+    if "smoothing" not in requested:
+        from src.services.tiers import current_weight
+        requested["smoothing"] = current_weight(session)
+    settings = validate_settings(requested)
     created_at = utc_stamp()
     session.rollback()
     result, error = calculate(rows, settings)
